@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>أداة شاشة مونجارو</title>
+<style>
+:root{--bg:#f4f5f4;--card:#fff;--ink:#17201d;--dim:#5b6763;--line:#dbe0dd;--acc:#0b6b57;--acc2:#e4f1ed;--ok:#1b7a3d;--okb:#e5f4ea;--warn:#8a5a00;--warnb:#fdf1d8;--bad:#a92b22;--badb:#fbe9e7;--mono:#f0f2f1}
+@media (prefers-color-scheme:dark){:root{--bg:#111614;--card:#1a211e;--ink:#e9efec;--dim:#9daaa5;--line:#2d3833;--acc:#4cc3a5;--acc2:#17342c;--ok:#6fd08f;--okb:#16301f;--warn:#f0c46a;--warnb:#372b10;--bad:#ff9a90;--badb:#3b1a17;--mono:#131917}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Segoe UI",Tahoma,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:12px 22px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+h1{font-size:19px;margin:0;font-weight:700}
+h2{font-size:18px;margin:26px 0 10px}
+h3{font-size:16px;margin:0}
+main{max-width:1060px;margin:0 auto;padding:18px 22px 130px}
+nav{display:flex;gap:4px;margin-inline-start:auto;flex-wrap:wrap}
+button{font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:8px;padding:7px 14px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--acc)}
+button:focus-visible,input:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.p{background:var(--acc);color:var(--card);border-color:var(--acc);font-weight:600}
+button.d{color:var(--bad);border-color:var(--bad)}
+nav button{border-color:transparent}
+nav button[aria-current=true]{background:var(--acc2);color:var(--acc);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:12px 0}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.dim{color:var(--dim)}.sm{font-size:14px}
+.tag{font-size:13px;border-radius:6px;padding:1px 9px;white-space:nowrap;background:var(--mono);color:var(--dim)}
+.tag.proven{background:var(--okb);color:var(--ok)}.tag.mixed{background:var(--warnb);color:var(--warn)}.tag.claimed{background:var(--mono);color:var(--dim)}
+.tag.mid{background:var(--warnb);color:var(--warn)}
+.f{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;border-top:1px solid var(--line);padding:14px 0}
+.f:first-child{border-top:0}
+.f input[type=checkbox]{width:20px;height:20px;margin-top:5px;accent-color:var(--acc)}
+.f .b{grid-column:2}
+label.t{font-weight:600;cursor:pointer}
+details{margin-top:4px}summary{cursor:pointer;color:var(--acc);font-size:14px}
+dl{margin:8px 0 0;display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;font-size:14px}dt{color:var(--dim)}dd{margin:0}
+pre{direction:ltr;text-align:left;background:var(--mono);border-radius:8px;padding:10px 12px;margin:8px 0;overflow:auto;font:13px/1.6 Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+#log{max-height:380px;direction:rtl;text-align:right;font:14px/1.75 "Segoe UI",Tahoma,sans-serif;unicode-bidi:plaintext}
+.dot{width:11px;height:11px;border-radius:50%;background:var(--dim);flex:none}.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}.dot.wait{background:var(--warn)}
+.note{border-radius:10px;padding:11px 14px;margin:12px 0;background:var(--acc2)}.note.w{background:var(--warnb);color:var(--warn)}.note.b{background:var(--badb);color:var(--bad)}
+#bar{position:fixed;inset-inline:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 22px;display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap}
+ol{margin:8px 0;padding-inline-start:24px}li{margin:3px 0}
+input[type=search],select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 11px}
+input[type=search]{width:100%;max-width:340px}
+bdi,code{direction:ltr;unicode-bidi:isolate}code{font:13px Consolas,monospace;background:var(--mono);padding:1px 5px;border-radius:4px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:16px 0}
+.opt{display:block;text-align:start;padding:13px 16px;border-radius:10px;background:var(--card)}
+.opt b{display:block}.opt[aria-pressed=true]{border-color:var(--acc);background:var(--acc2);box-shadow:inset 0 0 0 1px var(--acc)}
+.best{border-color:var(--acc)}
+.figs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin:14px 0}
+figure{margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card);display:flex;flex-direction:column}
+figure .pic{background:var(--mono);height:180px;display:flex;align-items:center;justify-content:center;padding:8px}
+figure svg{width:100%;height:100%;display:block;font-family:"Segoe UI",Tahoma,sans-serif}
+figure.wide{grid-column:span 2}@media(max-width:620px){figure.wide{grid-column:auto}}
+figcaption{padding:10px 14px 12px;font-size:15px}figcaption b{display:inline-block;min-width:26px;height:26px;line-height:26px;text-align:center;border-radius:13px;background:var(--acc);color:var(--card);margin-inline-end:8px;font-size:14px}
+.src{font-size:12px;color:var(--dim);display:block;margin-top:4px}
+.hide{display:none!important}
+progress{width:100%;height:8px;accent-color:var(--acc)}
+</style>
+</head>
+<body>
+<header>
+  <h1>أداة شاشة مونجارو</h1>
+  <div class="row" aria-live="polite"><span class="dot" id="dot"></span><span id="st">أبحث عن السيارة</span></div>
+  <nav id="nav"></nav>
+</header>
+<main>
+  <div id="msg" role="alert"></div>
+  <section id="p-ask"></section>
+  <section id="p-connect" class="hide"></section>
+  <section id="p-pick" class="hide"></section>
+  <section id="p-review" class="hide"></section>
+  <section id="p-run" class="hide"></section>
+  <section id="p-update" class="hide"></section>
+  <section id="p-undo" class="hide"></section>
+  <section id="p-guide" class="hide"></section>
+  <section id="p-all" class="hide"></section>
+</main>
+<div id="bar" class="hide"></div>
+<script>
+/*__ART__*/
+const T='__TOKEN__',$=s=>document.querySelector(s);
+const el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k.startsWith('on'))e.addEventListener(k.slice(2),a[k]);else if(k==='cls')e.className=a[k];else if(a[k]===true)e.setAttribute(k,'');else if(a[k]!==false&&a[k]!=null)e.setAttribute(k,a[k])}for(const x of c.flat())if(x!=null&&x!==false)e.append(x);return e};
+async function api(p,body,raw){const o={headers:{'X-Token':T}};if(body!==undefined){o.method='POST';o.body=raw?body:JSON.stringify(body)}
+ let r;try{r=await fetch('/api/'+p,o)}catch{throw new Error('البرنامج مقفل. افتحه من جديد')}
+ const j=await r.json().catch(()=>({error:'رد غير مفهوم من البرنامج'}));if(!r.ok)throw new Error(j.error||'خطأ');return j}
+const S={page:'ask',ans:{},adv:null,step:0,dev:null,demo:false,adb:'',cat:null,sel:new Map(),apks:[],oh:false,q:'',busy:false,plan:null};
+const ST={proven:'مجرّبة ونجحت',mixed:'تجارب متفاوتة',claimed:'مذكورة بدون تجربة مؤكدة'},RK={low:'مخاطرة قليلة',mid:'مخاطرة متوسطة'};
+const PAGES=[['ask','البداية'],['connect','التوصيل'],['pick','المميزات'],['update','التحديث'],['undo','الإرجاع والحذف'],['guide','الشرح بالصور'],['all','كل مميزات القروب']];
+function say(t,k='b'){const m=$('#msg');m.replaceChildren();if(t){m.append(el('div',{cls:'note '+k},t));scrollTo({top:0})}}
+const guard=f=>async(...a)=>{say('');try{await f(...a)}catch(e){say(e.message)}};
+function go(p){S.page=p;for(const x of ['ask','connect','pick','review','run','update','undo','guide','all'])$('#p-'+x).classList.toggle('hide',x!==p);nav();({ask:drawAsk,connect:drawConnect,pick:drawPick,review:drawReview,undo:drawUndo,update:drawUpdate,guide:drawGuide,all:drawAll,run:()=>{}})[p]();bar()}
+function nav(){$('#nav').replaceChildren(...PAGES.map(([k,n])=>el('button',{'aria-current':String(S.page===k||((S.page==='review'||S.page==='run')&&k===(S.from||'pick'))),disabled:S.busy,onclick:()=>{say('');go(k)}},n)))}
+const ok=()=>S.dev&&S.dev.status==='ok';
+async function refresh(silent){try{const r=await api('device');S.dev=r.device;S.demo=r.demo;S.adb=r.adb;S.oh=(await api('files')).openHeadunit}catch(e){if(!silent)throw e}
+ const d=S.dev;if(d){$('#dot').className='dot '+(d.status==='ok'?'ok':d.status==='none'||d.status==='unauthorized'||d.status==='offline'?'wait':'bad');$('#st').textContent=(S.demo?'سيارة وهمية: ':'')+d.message}}
+const F={park:['وقّف السيارة على P وخلّ الشاشة شغالة'],dial:['افتح الهاتف في شاشة السيارة واكتب هذا الكود'],item:['اختر البند الرابع من تحت، وهو المحدد بالأحمر',1],toggles:['اطفئ المفتاح الأول وشغّل الثاني. الثالث لا تلمسه إن وجد',1],cable:['وصّل السلك بالمنفذ الأيمن تحت الكونسول. من جهة الكمبيوتر USB-A'],allow:['إذا ظهرت رسالة السماح على الشاشة فوافق عليها'],off:['ارجع لنفس القائمة واطفئ المفتاح الثاني'],restart:['اضغط زر التشغيل بجانب الشاشة مطولًا حتى تعيد التشغيل'],factory:['شغّل المفتاح الأول واطفئ الثاني، كما في المصنع'],forget:['احذف اقتران البلوتوث القديم من الجوال ومن السيارة'],openapp:['افتح Open Headunit على شاشة السيارة ووافق على الصلاحيات'],aa:['من الجوال: إعدادات أندرويد أوتو، ثم توصيل سيارة، ثم اختر Geely'],freset:['إعدادات واجهة جيلي، ثم النظام، ثم إعادة ضبط المصنع'],tools:['نزّل platform-tools لويندوز من موقع قوقل، ثم اختر ملف ZIP هنا'],hotspot:['لتطبيقي GAuto وDiPlay: شغّل نقطة الاتصال وانسخ اسمها وكلمة مرورها داخل التطبيق']};
+function figs(...ks){return el('div',{cls:'figs'},ks.map((k,i)=>{const pic=el('div',{cls:'pic'});pic.innerHTML=ART[k];pic.firstChild.setAttribute('aria-label',F[k][0]);return el('figure',{cls:k==='toggles'?'wide':''},pic,el('figcaption',{},el('b',{},String(i+1)),F[k][0],el('span',{cls:'src'},F[k][1]?'صورة حقيقية من شاشة مونجارو':'رسم توضيحي، وقد يختلف الشكل في سيارتك')))}))}
+const Q=[
+ {k:'goal',t:'وش تبي تسوي؟',o:[['setup','أركّب المميزات','أول مرة، أو أبي أضيف شيء جديد'],['update','أحدّث بس','البرامج مركبة عندي وأبي أحدث إصدار'],['restore','أرجّع كل شيء كما كان','أبي الشاشة مثل ما كانت قبل البرمجة']]},
+ {k:'model',t:'وش موديل سيارتك؟',o:[['2023','2023'],['2024','2024'],['2025','2025'],['2026','2026','الشكل أو الداخلية الجديدة'],['unknown','ما أعرف','البرنامج يتأكد من الشاشة عند التوصيل']]},
+ {k:'phone',t:'وش جوالك؟',o:[['android','أندرويد'],['iphone','آيفون'],['both','الاثنين في البيت']],skip:a=>a.goal!=='setup'},
+ {k:'has',t:'عندك قطعة لكاربلاي أو أندرويد أوتو؟',o:[['none','لا'],['dongle','دنقل Carlinkit','مكتوب عليه CCPA أو CCPW أو CCPM'],['carbit','قطعة كاربت لينك','مكتوب عليها NCP أو Wizcar'],['box','أندرويد بوكس','جهاز كامل فيه متجر تطبيقات'],['other','عندي قطعة وما أعرف نوعها']],skip:a=>a.goal!=='setup'},
+ {k:'prefer',t:'تبيها بقطعة أو بدون؟',o:[['without','بدون قطعة','تطبيق على الشاشة نفسها'],['with','بقطعة','اللي عندي، أو أشتري واحدة'],['any','ما يفرق، أبي الأفضل']],skip:a=>a.goal!=='setup'},
+ {k:'factory',t:'كاربلاي موجود في سيارتك من الوكالة؟',o:[['yes','نعم'],['no','لا'],['unknown','ما أعرف']],skip:a=>a.goal!=='setup'||a.model==='2026'||(a.phone==='android'&&a.has!=='box')},
+ {k:'extras',t:'وش تبي زيادة؟',sub:'اختر أكثر من واحد، أو كمّل بدون اختيار.',multi:true,o:[['maps','خرائط وGPS'],['cluster','خرائط أو أشكال على شاشة السائق'],['steering','أزرار الدركسون'],['media','يوتيوب وترفيه'],['passenger','شاشة الراكب'],['sound','تحسين الصوت']],skip:a=>a.goal!=='setup'||a.model==='2026'}];
+const steps=()=>Q.filter(q=>!q.skip||!q.skip(S.ans));
+function drawAsk(){const p=$('#p-ask');if(S.adv&&S.adv.ready&&S.step<0)return drawPlan(p);if(S.step<0)S.step=0;
+ const all=steps(),q=all[S.step],cur=S.ans[q.k],h=el('h2',{tabindex:'-1'},q.t);
+ const next=guard(async()=>{if(S.step<all.length-1&&steps().length>S.step+1){S.step++;drawAsk();return}const a={...S.ans};for(const x of Q)if(x.skip&&x.skip(a))x.multi?a[x.k]=[]:a[x.k]='';const j=await api('answers',a);S.ans=j.answers;S.adv=j.advice;S.sel.clear();S.step=-1;drawAsk()});
+ const pick=v=>{if(q.multi){const l=new Set(cur||[]);l.has(v)?l.delete(v):l.add(v);S.ans[q.k]=[...l];drawAsk()}else{S.ans[q.k]=v;next()}};
+ p.replaceChildren(el('p',{cls:'dim sm'},'سؤال '+(S.step+1)+' من '+all.length),el('progress',{max:all.length,value:S.step+1,'aria-label':'تقدم الأسئلة'}),h,q.sub?el('p',{cls:'dim'},q.sub):'',
+  el('div',{cls:'opts'},q.o.map(([v,t,d])=>el('button',{cls:'opt','aria-pressed':String(q.multi?(cur||[]).includes(v):cur===v),onclick:()=>pick(v)},el('b',{},t),d&&el('span',{cls:'dim sm'},d)))),
+  el('div',{cls:'row'},S.step>0&&el('button',{onclick:()=>{S.step--;drawAsk()}},'السابق'),q.multi&&el('button',{cls:'p',onclick:next},'اعرض خطتي')));
+ if(!q.multi)h.focus({preventScroll:true})}
+function solCard(x,best){return el('div',{cls:'card'+(best?' best':'')},el('div',{cls:'row'},el('h3',{},x.entry),x.for&&tag(x.for,''),tag(ST[x.status],x.status)),el('p',{style:'margin:6px 0'},x.why),el('ol',{},x.steps.map(t=>el('li',{},t))),el('details',{},el('summary',{},'مين جرّبها والمخاطر'),el('dl',{},el('dt',{},'التجارب'),el('dd',{},x.proof),el('dt',{},'المخاطر'),el('dd',{},x.risks))))}
+const pickOf=f=>({id:f,pkg:''});
+function adopt(){const need=(S.adv.picks||[]),to=()=>{for(const f of need)S.sel.set(f,pickOf(f));go(ok()?'pick':'connect')};
+ return guard(async()=>{if(need.includes('open_headunit')&&!S.oh){await api('openheadunit',{});watch('أنزّل ملف Open Headunit',async()=>{await refresh(true);to()});return}to()})()}
+const NEXT={setup:'pick',update:'update',restore:'undo'},NT={setup:'اختر المميزات',update:'ابدأ التحديث',restore:'ابدأ الإرجاع'};
+const goalPage=()=>NEXT[S.adv?.goal]||'pick';
+function drawGoal(p){const a=S.adv,up=a.goal==='update',change=el('button',{onclick:()=>{S.step=0;drawAsk()}},'غيّر الإجابات');
+ const c=[el('div',{cls:'row',style:'margin-top:8px'},tag(S.ans.model==='unknown'?'الموديل غير محدد':'موديل '+S.ans.model,''),change),el('h2',{},a.headline),...(a.notes||[]).map(t=>el('div',{cls:'note w'},t))];
+ if(!a.runs)c.push(up?el('div',{cls:'card'},'حدّث التطبيقات من داخل السيارة: نزّل الملف الجديد على الشاشة وثبّته فوق القديم.'):el('div',{},el('div',{cls:'card'},'الطريقة المتاحة لك هي إعادة ضبط المصنع من إعدادات السيارة. تنحذف كل التطبيقات والحسابات والإعدادات. مالك 2026 سواها، وبعد تحديث الوكالة لم يقدر يثبّت من جديد.'),figs('freset')));
+ else c.push(el('div',{cls:'card'},el('ol',{},(up?['نزّل على الكمبيوتر الملفات الجديدة للتطبيقات التي عندك.','وصّل السيارة.','اختر الملفات، والبرنامج يقارنها بالمثبت ويقول لك أيها أحدث.','راجع ووافق، ويثبّتها فوق القديم وتبقى إعداداتك.']:['وصّل السيارة.','رجّع ما سواه هذا البرنامج بضغطة.','احذف التطبيقات المضافة بأي طريقة ثانية.','أرجع مفاتيح قائمة المهندسين كما في المصنع. الصور تشرحها لك.']).map(t=>el('li',{},t))),el('button',{cls:'p',onclick:()=>go(ok()?goalPage():'connect')},ok()?NT[a.goal]:'وصّل السيارة')),
+  !up&&restoreLimits());
+ p.replaceChildren(...c.filter(Boolean))}
+function restoreLimits(){return el('div',{cls:'card'},el('h3',{},'ما لا يقدر البرنامج يرجعه'),el('ul',{},['تعديل ملفات النظام، مثل كاربلاي بتبديل الملفات أو بلوتوث لجهازين. تحتاج نسختها الأصلية أو الوكالة، وضبط المصنع لا يصلحها دائمًا.','إعدادات غيّرتها من داخل تطبيق مثل MConfig+. أرجعها من التطبيق قبل حذفه.','إشعار الصيانة إذا صُفّر.','تحديثات الوكالة لإصدار النظام.'].map(t=>el('li',{},t))),el('p',{cls:'dim sm'},'إذا برمجها لك شخص ولا تعرف ماذا غيّر، فالأضمن بعد هذه الخطوات هو ضبط المصنع من السيارة.'))}
+function drawPlan(p){const a=S.adv;if(a.goal!=='setup')return drawGoal(p);const names=Object.fromEntries(Q.map(q=>[q.k,Object.fromEntries(q.o)]));
+ const said=Q.filter(q=>!q.multi&&q.k!=='goal'&&S.ans[q.k]).map(q=>({model:'موديل ',phone:'',has:'القطعة: ',prefer:'',factory:'كاربلاي الوكالة: '}[q.k])+names[q.k][S.ans[q.k]]);
+ p.replaceChildren(el('div',{cls:'row',style:'margin-top:8px'},said.map(t=>tag(t,'')),el('button',{onclick:()=>{S.step=0;drawAsk()}},'غيّر الإجابات')),el('h2',{},a.headline),
+  ...(a.best||[]).map(x=>solCard(x,true)),...(a.notes||[]).map(t=>el('div',{cls:'note'},t)),
+  a.runs?el('p',{cls:'row'},el('button',{cls:'p',onclick:adopt},'اعتمد هذه الخطة'),el('span',{cls:'dim sm'},'لن يُنفذ شيء على السيارة قبل أن تراجعه وتوافق.')):'',
+  (a.others||[]).length?el('h2',{},'بدائل'):'',...(a.others||[]).map(x=>solCard(x)),
+  (a.extras||[]).length?el('h2',{},'اللي طلبته زيادة'):'',...(a.extras||[]).map(n=>S.cat.manual.find(m=>m.name===n)).filter(Boolean).map(entryCard))}
+function drawConnect(){const d=S.dev||{},p=$('#p-connect'),c=[];
+ if(S.demo)c.push(el('div',{cls:'note w row'},'أنت في وضع التجربة. لا شيء هنا يصل إلى سيارتك.',el('button',{onclick:guard(async()=>{await api('demo',{On:false});S.sel.clear();await refresh();drawConnect()})},'اخرج من وضع التجربة')));
+ if(d.status==='noadb'){const f=el('input',{type:'file',accept:'.zip',cls:'hide',onchange:guard(async e=>{const x=e.target.files[0];if(!x)return;await api('adbzip?name='+encodeURIComponent(x.name),x,true);await refresh();drawConnect()})});
+  c.push(el('div',{cls:'card'},el('h3',{},'أول مرة فقط: أداة ADB من قوقل'),el('p',{},'البرنامج يكلم السيارة عن طريق أداة رسمية ومجانية من قوقل اسمها platform-tools.'),
+  el('ol',{},el('li',{},'افتح ',el('a',{href:'https://developer.android.com/tools/releases/platform-tools',target:'_blank',rel:'noopener'},'صفحة platform-tools في موقع قوقل'),' ونزّل نسخة ويندوز.'),el('li',{},'ارجع هنا واختر ملف zip اللي نزّلته.')),figs('tools'),el('button',{cls:'p',onclick:()=>f.click()},'اختر ملف platform-tools'),f))}
+ if(ok()){const m={same:'نفس إصدار الشاشة اللي تأكد عليه أندرويد أوتو',near:'إصدارك قريب من الإصدار المجرّب لكنه ليس نفسه',other:'إصدارك يختلف عن الإصدار المجرّب'}[d.match];
+  c.push(el('div',{cls:'card'},el('h3',{},'السيارة متصلة'),el('dl',{},el('dt',{},'الشاشة'),el('dd',{},el('bdi',{},(d.brand+' '+d.model).trim())),el('dt',{},'إصدار النظام'),el('dd',{},el('bdi',{},d.firmware||'غير معروف'),'، أندرويد ',d.android),el('dt',{},'التوافق'),el('dd',{},m),el('dt',{},'الواي فاي'),el('dd',{},d.wifiIpcp==='false'?'مفعّل':d.wifiIpcp==='true'?'مقفل من المصنع':'غير معروف')),el('p',{},el('button',{cls:'p',onclick:()=>go(goalPage())},NT[S.adv?.goal]||NT.setup))))}
+ else if(d.status!=='noadb'){if(d.status&&d.status!=='none')c.push(el('div',{cls:'note '+(d.status==='wrong'||d.status==='error'||d.status==='many'?'b':'w')},d.message));
+  c.push(el('div',{cls:'card'},el('h3',{},'وصّل السيارة'),figs('park','dial','item','toggles','cable','allow'),el('div',{cls:'row'},el('button',{cls:'p',onclick:guard(async()=>{await refresh();drawConnect();if(!ok())say(S.dev.message,'w')})},'ابحث عن السيارة'))))}
+ if(!S.demo)c.push(el('p',{cls:'dim sm'},'السيارة مو عندك الآن؟ ',el('button',{onclick:guard(async()=>{await api('demo',{On:true});S.sel.clear();await refresh();drawConnect()})},'جرّب البرنامج على سيارة وهمية')));
+ p.replaceChildren(...c)}
+const tag=(t,k)=>el('span',{cls:'tag '+k},t);
+function uploads(){const f=el('input',{type:'file',accept:'.apk',multiple:true,cls:'hide',onchange:guard(async e=>{for(const x of e.target.files){const a=await api('apk?name='+encodeURIComponent(x.name),x,true);if(!S.apks.some(y=>y.sha256===a.sha256))S.apks.push(a);S.sel.set('apk:'+a.sha256,{id:'install_apk',apk:a.sha256})}drawPick();bar()})});
+ return el('div',{cls:'b'},el('div',{cls:'row'},el('button',{onclick:()=>f.click()},'اختر ملفات APK'),f),S.apks.map(a=>el('div',{cls:'row sm'},el('input',{type:'checkbox','aria-label':a.file,checked:S.sel.has('apk:'+a.sha256),onchange:e=>{e.target.checked?S.sel.set('apk:'+a.sha256,{id:'install_apk',apk:a.sha256}):S.sel.delete('apk:'+a.sha256);bar()}}),el('bdi',{},a.file),el('span',{cls:'dim'},el('bdi',{},a.package+' '+a.versionName)))))}
+function drawPick(){const p=$('#p-pick'),c=[];
+ if(S.adv?.ready&&!S.adv.runs){p.replaceChildren(el('div',{cls:'note w'},S.adv.notes[0]),el('button',{onclick:()=>go('ask')},'ارجع لخطتك'));return}
+ const shown=S.cat.features.filter(f=>!f.hidden),mine=f=>!S.adv?.ready||S.adv.goal!=='setup'||S.adv.features.includes(f.id)||S.sel.has(f.id),more=shown.filter(f=>!mine(f));
+ if(!ok())c.push(el('div',{cls:'note w'},'السيارة غير متصلة. تقدر تختار من الآن، والتنفيذ يحتاج توصيل.'));
+ const has=new Set((S.dev?.apps||[]).map(a=>a.package));
+ const group=(fs,c)=>{const g={};for(const f of fs)(g[f.group]=g[f.group]||[]).push(f);for(const k in g){c.push(el('h2',{},k));const box=el('div',{cls:'card'});
+  for(const f of g[k]){const isApk=f.param?.kind==='apk',isOh=f.id==='open_headunit';let avail=true,why='';let sel=null;
+   if(f.param?.kind==='pkg'){const have=f.param.choices.filter(x=>has.has(x));avail=have.length>0;why='ثبّت التطبيق على الشاشة أولًا، ثم حدّث الاتصال';if(avail){sel=el('select',{'aria-label':f.param.label,onchange:e=>{if(S.sel.has(f.id))S.sel.set(f.id,{id:f.id,pkg:e.target.value})}},have.map(x=>{const a=S.dev.apps.find(y=>y.package===x);return el('option',{value:x},a.name||x)}))}}
+   if(isOh&&!S.oh){avail=false;why='نزّل ملفه أولًا'}
+   const id='f-'+f.id;
+   box.append(el('div',{cls:'f'},isApk?el('span',{}):el('input',{type:'checkbox',id,disabled:!avail,checked:S.sel.has(f.id),onchange:e=>{e.target.checked?S.sel.set(f.id,{id:f.id,pkg:sel?sel.value:''}):S.sel.delete(f.id);bar()}}),
+    el('div',{cls:'row'},el(isApk?'span':'label',{for:isApk?null:id,cls:isApk?'':'t'},isApk?el('b',{},f.name):f.name),tag(ST[f.status],f.status),f.risk!=='low'&&tag(RK[f.risk],'mid')),
+    el('div',{cls:'b'},f.what),!avail&&el('div',{cls:'b row sm dim'},why,isOh&&el('button',{disabled:S.busy,onclick:guard(async()=>{await api('openheadunit',{});watch('أنزّل ملف Open Headunit',async()=>{await refresh(true);go('pick')})})},'نزّل الملف من GitHub')),sel&&el('div',{cls:'b row sm'},f.param.label,sel),isApk&&uploads(),
+    el('div',{cls:'b'},el('details',{},el('summary',{},'التفاصيل والمخاطر'),el('dl',{},el('dt',{},'مين جرّبها'),el('dd',{},f.proof),el('dt',{},'المخاطر'),el('dd',{},f.risks),el('dt',{},'التراجع'),el('dd',{},f.undo))))))}
+  c.push(box)}};
+ if(S.adv?.ready&&S.adv.goal==='setup')c.push(el('p',{cls:'dim'},'المناسب لإجاباتك. تقدر تزيد أو تشيل.'));
+ group(shown.filter(mine),c);
+ if(more.length){const m=[];group(more,m);c.push(el('details',{style:'margin-top:22px'},el('summary',{},'مميزات أخرى ينفذها البرنامج ('+more.length+')'),...m))}
+ p.replaceChildren(...c)}
+function bar(){const b=$('#bar');const show=S.page==='pick'&&!S.busy;b.classList.toggle('hide',!show);if(!show)return;const n=S.sel.size;b.replaceChildren(el('span',{},n===0?'ما اخترت شيء':n===1?'ميزة واحدة':n===2?'ميزتان':n<=10?n+' مميزات':n+' ميزة'),el('button',{cls:'p',disabled:!n||!ok(),onclick:guard(async()=>{await review([...S.sel.values()],'pick')})},'اعرض ما سيحدث قبل التنفيذ'))}
+async function review(picks,from){S.plan=await api('plan',{picks});S.picks=picks;S.from=from;go('review')}
+function drawReview(){const p=$('#p-review'),pl=S.plan,diff=pl.rows.some(r=>r.differs);const chk=(t)=>{const i=el('input',{type:'checkbox',onchange:upd,style:'width:20px;height:20px'});return [i,el('label',{cls:'row',style:'margin:8px 0;cursor:pointer;flex-wrap:nowrap'},i,el('span',{},t))]};
+ const need=[];const add=t=>{const [i,l]=chk(t);need.push(i);return l};
+ const parked=add('السيارة واقفة على P، ولن أحركها حتى ينتهي التنفيذ'),mids=pl.rows.filter(r=>r.risk==='mid').map(r=>add('قرأت مخاطر «'+r.name+'» وموافق عليها')),df=diff?add('أعرف أن إصدار شاشتي ('+pl.device.firmware+') ليس الإصدار الذي تأكدت عليه هذه الميزة'):null;
+ const run=el('button',{cls:'p',disabled:true,onclick:guard(async()=>{await api('run',{picks:S.picks,parked:true,differs:diff,serial:pl.device.serial});S.sel.clear();watch('التنفيذ')})},S.demo?'نفّذ على السيارة الوهمية':'نفّذ على السيارة');
+ function upd(){run.disabled=!need.every(i=>i.checked)}
+ p.replaceChildren(el('h2',{},'هذا ما سيحدث، ولم يُنفّذ شيء بعد'),...pl.rows.map(r=>el('div',{cls:'card'},el('div',{cls:'row'},el('h3',{},r.name),r.risk!=='low'&&tag(RK[r.risk],'mid')),el('ol',{},r.steps.map(s=>el('li',{},s))),el('dl',{},el('dt',{},'المخاطر'),el('dd',{},r.risks),el('dt',{},'التراجع'),el('dd',{},r.undo)),el('details',{},el('summary',{},'الأوامر بالضبط'),el('pre',{},r.commands.join('\n'))))),el('div',{cls:'card'},parked,...mids,df,el('div',{cls:'row'},run,el('button',{onclick:()=>go(S.from)},'رجوع'))))}
+const RES={ok:['انتهى كل شيء بنجاح',''],partial:['انتهى جزء، وجزء لم ينجح. التفاصيل في السجل','w'],failed:['لم ينجح التنفيذ. التفاصيل في السجل','b'],stopped:['توقف بطلبك','w']};
+function watch(title,then){S.busy=true;go('run');const p=$('#p-run'),log=el('pre',{id:'log',tabindex:'0','aria-label':'السجل'}),pr=el('progress',{max:1,value:0}),end=el('div',{'aria-live':'polite'}),stop=el('button',{cls:'d',onclick:guard(async()=>{await api('stop',{});stop.disabled=true})},'أوقف بعد الخطوة الحالية');
+ p.replaceChildren(el('h2',{},title),el('p',{cls:'dim'},'لا تفصل السلك ولا تطفي السيارة.'),pr,el('p',{},stop),end,log);let seen=0;
+ const tick=async()=>{let j;try{j=await api('job')}catch(e){S.busy=false;nav();say(e.message);return}
+  if(j.lines&&j.lines.length>seen){log.append(j.lines.slice(seen).join('\n')+'\n');seen=j.lines.length;log.scrollTop=1e9}pr.max=j.total||1;pr.value=j.done;
+  if(j.running)return setTimeout(tick,500);S.busy=false;stop.remove();nav();if(then&&j.result==='ok')return then();
+  const [t,k]=RES[j.result]||RES.failed;const after=[...new Set(j.after||[])];
+  end.replaceChildren(el('div',{cls:'note '+k},t),after.length?el('div',{cls:'card'},el('h3',{},'باقي عليك'),el('ol',{},after.map(a=>el('li',{},a)))):'',j.reboot&&j.result!=='failed'?el('div',{cls:'card row'},'التغيير يكتمل بعد إعادة تشغيل الشاشة.',el('button',{cls:'p',onclick:guard(async e=>{e.target.disabled=true;await api('reboot',{Parked:true});say('أرسلت إعادة التشغيل للشاشة','')})},'أعد تشغيل الشاشة')):'',el('h2',{},'بعد ما تخلص وتفصل السلك'),S.from==='undo'?figs('factory','restart'):figs('off','restart'),el('p',{cls:'dim'},'إذا تركت المفتاح الثاني شغالًا يتعطل كاربت لينك والدنقل والفلاش.'),j.after?.some(t=>t.includes('أندرويد أوتو'))?el('div',{},el('h2',{},'ثم اربط الجوال'),figs('forget','openapp','aa')):'',el('div',{cls:'row'},el('button',{onclick:()=>go('undo')},'الإرجاع والحذف'),el('button',{onclick:()=>go('pick')},'المميزات')));refresh(true)};tick()}
+const CH={applied:'تم',pending:'غير مؤكد',failed:'لم ينجح',undone:'رجع كما كان'};
+function drawUpdate(){const p=$('#p-update');if(S.adv?.ready&&!S.adv.runs){p.replaceChildren(el('div',{cls:'note w'},S.adv.notes[0]));return}
+ const f=el('input',{type:'file',accept:'.apk',multiple:true,cls:'hide',onchange:guard(async e=>{for(const x of e.target.files){const a=await api('apk?name='+encodeURIComponent(x.name),x,true);if(!S.apks.some(y=>y.sha256===a.sha256))S.apks.push(a)}S.cmp=null;drawUpdate()})});
+ const cmp=guard(async()=>{await api('compare',{APKs:S.apks.map(a=>a.sha256)});watch('أقارن الملفات بالمثبت، بدون أي تغيير',async()=>{S.cmp=await api('compared');S.up=new Map();for(const a of S.apks){const c=S.cmp[a.sha256];if(c&&c.state==='update'&&c.signer!=='differs')S.up.set(a.sha256,false)}go('update')})});
+ const hasOh=(S.dev?.apps||[]).some(a=>a.package==='com.andrerinas.headunitrevived');
+ const oh=guard(async()=>{const add=async()=>{const a=await api('useoh');if(!S.apks.some(y=>y.sha256===a.sha256))S.apks.push(a);S.cmp=null;go('update')};if(S.oh)return add();await api('openheadunit',{});watch('أنزّل ملف Open Headunit',async()=>{await refresh(true);await add()})});
+ const LB={missing:'جديد',update:'فيه تحديث',same:'محدّث',older:'أقدم من اللي عندك',system:'تطبيق نظام'};
+ const row=a=>{const c=S.cmp?.[a.sha256],can=c&&c.state!=='system',on=S.up?.has(a.sha256),diff=c?.signer==='differs';
+  return el('div',{cls:'f'},el('input',{type:'checkbox','aria-label':a.file,disabled:!can||(diff&&!on&&!S.rep?.has(a.sha256)),checked:!!on,onchange:e=>{e.target.checked?S.up.set(a.sha256,!!diff):S.up.delete(a.sha256);drawUpdate()}}),el('div',{cls:'row'},el('b',{},el('bdi',{},a.file)),c&&tag(LB[c.state],c.state==='update'?'proven':c.state==='older'?'mixed':'')),el('div',{cls:'b sm'},c?c.text:'لم تُقارن بعد'),
+   diff&&el('label',{cls:'b row sm',style:'cursor:pointer'},el('input',{type:'checkbox',checked:!!S.rep?.has(a.sha256),onchange:e=>{S.rep=S.rep||new Set();if(e.target.checked){S.rep.add(a.sha256);S.up.set(a.sha256,true)}else{S.rep.delete(a.sha256);S.up.delete(a.sha256)}drawUpdate()}}),'احذف القديم أولًا. تنحذف إعداداته وتسجيل دخوله'))};
+ p.replaceChildren(el('h2',{},'حدّث التطبيقات المثبتة'),!ok()?el('div',{cls:'note w row'},'وصّل السيارة حتى أقارن الملفات بالمثبت.',el('button',{onclick:()=>go('connect')},'التوصيل')):'',
+  el('div',{cls:'card'},el('h3',{},'1. اختر الملفات الجديدة'),el('p',{cls:'dim'},'نزّلها على الكمبيوتر أولًا. التطبيق يتحدث فوق القديم وتبقى إعداداته.'),el('div',{cls:'row'},el('button',{cls:S.apks.length?'':'p',onclick:()=>f.click()},'اختر ملفات APK'),hasOh&&el('button',{onclick:oh},'نزّل Open Headunit 4.0.0'),f),
+   el('details',{},el('summary',{},'آخر الإصدارات في القروب حتى 29 ديسمبر 2026'),el('dl',{},S.cat.latest.flatMap(l=>[el('dt',{},l.name),el('dd',{},el('bdi',{},l.ver),/^\d/.test(l.ref)?'، رسالة رقم '+l.ref:'، '+l.ref)])))),
+  S.apks.length?el('div',{cls:'card'},el('h3',{},'2. قارنها بالمثبت'),...S.apks.map(row),el('div',{cls:'row'},el('button',{cls:S.cmp?'':'p',disabled:!ok(),onclick:cmp},'قارن'),S.cmp&&el('button',{cls:'p',disabled:!S.up?.size,onclick:guard(()=>review([...S.up].map(([h,r])=>({id:'install_apk',apk:h,replace:r})),'update'))},'اعرض ما سيحدث قبل التحديث'))):'',
+  el('h2',{},'المثبت على الشاشة الآن'),el('div',{cls:'card'},(S.dev?.apps||[]).length?el('ul',{},S.dev.apps.map(a=>el('li',{},a.name?a.name+' ':'',el('bdi',{cls:'dim sm'},a.package+(a.code?' ('+a.code+')':''))))):el('span',{cls:'dim'},'تظهر القائمة بعد التوصيل.')))}
+function drawGuide(){const p=$('#p-guide');p.replaceChildren(el('h2',{},'مرة واحدة على الكمبيوتر'),figs('tools'),el('h2',{},'توصيل السيارة'),figs('park','dial','item','toggles','cable','allow'),el('h2',{},'بعد ما تخلص وتفصل السلك'),figs('off','restart'),el('h2',{},'ربط جوال أندرويد'),figs('forget','openapp','aa'),el('h2',{},'نقطة اتصال السيارة'),figs('hotspot'),el('h2',{},'إرجاع كل شيء كما كان'),figs('factory','restart','freset'),el('p',{cls:'dim sm'},'صورة قائمة المهندسين من مشروع monjaro-android-auto على GitHub، برخصة MIT، وأضفنا عليها الشرح بالعربي.'))}
+async function drawUndo(){const p=$('#p-undo');p.replaceChildren(el('p',{cls:'dim'},'أقرأ السجل'));let h=[];try{h=await api('history')||[]}catch(e){say(e.message)}
+ const pk=el('input',{type:'checkbox',style:'width:20px;height:20px',onchange:()=>p.querySelectorAll('[data-need]').forEach(b=>b.disabled=!pk.checked||!ok())});
+ const nb=(t,f,k='')=>el('button',{cls:k,'data-need':true,disabled:true,onclick:guard(f)},t);
+ const two=(t,f)=>{const b=nb(t,async()=>{if(b.dataset.sure){await f();return}b.dataset.sure=1;b.textContent='اضغط مرة ثانية للتأكيد';setTimeout(()=>{delete b.dataset.sure;b.textContent=t},5000)},'d');return b};
+ const mineLeft=h.some(s=>(!S.dev?.serial||s.serial===S.dev.serial)&&(s.changes||[]).some(c=>c.state!=='undone'));
+ const chk=(k,v,on,...t)=>el('label',{cls:'row',style:'padding:5px 0;cursor:pointer'},el('input',{type:'checkbox',checked:on,'data-rest':JSON.stringify(v),style:'width:20px;height:20px'}),el('span',{},...t));
+ p.replaceChildren(el('label',{cls:'card row',style:'cursor:pointer'},pk,'السيارة واقفة على P'),!ok()?el('div',{cls:'note w'},'وصّل السيارة حتى تقدر ترجع أو تحذف.'):'',el('h2',{},'1. رجّع ما سواه هذا البرنامج'),el('p',{cls:'dim'},'يرجع كل قيمة حفظها قبل التغيير، على هذه السيارة فقط.'),mineLeft?el('p',{},two('رجّع كل ما سواه البرنامج',async()=>{S.from='undo';await api('undoall',{Parked:true});watch('الإرجاع')})):'',h.length?'':el('p',{cls:'dim'},'لا يوجد شيء للتراجع عنه.'),...h.map(s=>{const left=(s.changes||[]).some(c=>c.state!=='undone');return el('div',{cls:'card'},el('div',{cls:'row'},el('h3',{},el('bdi',{},s.time)),left&&(s.changes||[]).length?two('رجّع كل ما في هذه المرة',async()=>{await api('undo',{ID:s.id,Parked:true});watch('التراجع')}):tag((s.changes||[]).length?'رجع كما كان':'لم يتغير شيء','')),el('ul',{},(s.changes||[]).map(c=>el('li',{},c.op.desc+'، '+CH[c.state],c.note?el('span',{cls:'dim sm'},' ('+c.note+')'):''))))}),
+ el('h2',{},'2. احذف ما أُضيف بطريقة ثانية'),el('p',{cls:'dim'},'لو شخص ثاني برمجها، أو ثبّت من الشاشة نفسها. علّمت لك التطبيقات المعروفة في القروب. ما لا تعرفه اتركه، فقد يكون من السيارة.'),
+ el('div',{cls:'card'},(S.dev?.apps||[]).length?S.dev.apps.map(a=>chk('pkg:'+a.package,{id:'remove',pkg:a.package},!!a.name,a.name?a.name+' ':'',el('bdi',{cls:'dim sm'},a.package))):el('p',{cls:'dim'},'تظهر التطبيقات بعد التوصيل.'),
+  chk('fac_wifi',{id:'fac_wifi'},false,'إرجاع قفل الواي فاي كما في المصنع'),chk('fac_dev',{id:'fac_dev'},false,'إخفاء خيارات المطور'),chk('fac_bars',{id:'fac_bars'},false,'إلغاء إعداد ملء الشاشة'),
+  el('p',{},el('button',{cls:'p',disabled:!ok()||(S.adv?.ready&&!S.adv.runs),onclick:guard(async()=>{const l=[...p.querySelectorAll('[data-rest]')].filter(i=>i.checked).map(i=>JSON.parse(i.dataset.rest));if(!l.length)throw new Error('ما اخترت شيء');await review(l,'undo')})},'اعرض ما سيحدث قبل الحذف'))),
+ el('h2',{},'3. أرجع مفاتيح المهندسين كما في المصنع'),figs('factory','restart'),
+ el('h2',{},'4. الأضمن: ضبط المصنع من السيارة'),el('p',{},'5 أعضاء على الأقل سووه وانحذفت كل التطبيقات المضافة، وعضو قال إن شيئًا بقي عنده. تنحذف معه حساباتك واقتران البلوتوث وإعداداتك. البرنامج لا ينفذه، تسويه أنت من الشاشة.'),figs('freset'),restoreLimits(),
+ el('h2',{},'افتح على شاشة السيارة'),el('div',{cls:'row'},[['wifi','إعدادات الواي فاي'],['settings','إعدادات أندرويد'],['apps','إعدادات التطبيقات']].map(([k,n])=>el('button',{disabled:!ok(),onclick:guard(async()=>{await api('open',{What:k});say('فتحتها على شاشة السيارة','')})},n))),
+ el('p',{cls:'dim sm'},'النسخ الاحتياطية والسجلات في: ',el('bdi',{},S.cat.dataDir)))}
+const HOW={auto:'البرنامج ينفذها',file:'البرنامج يثبّتها من ملف تختاره',hand:'تسويها بيدك',no:'غير متاحة في البرنامج'};
+function entryCard(m){return el('div',{cls:'card'},el('div',{cls:'row'},el('h3',{},m.name),tag(ST[m.status],m.status),tag(HOW[m.how],'')),el('div',{},m.what),el('details',{},el('summary',{},'الطريقة والتجارب'),el('dl',{},el('dt',{},'الطريقة'),el('dd',{},m.method),el('dt',{},'التجارب'),el('dd',{},m.proof),el('dt',{},'المخاطر'),el('dd',{},m.risks),el('dt',{},'مكانها في القروب'),el('dd',{},m.ref))))}
+function drawAll(){const p=$('#p-all'),q=S.q.trim();const inp=el('input',{type:'search',placeholder:'ابحث عن ميزة','aria-label':'ابحث عن ميزة',value:S.q,oninput:e=>{S.q=e.target.value;list()}}),box=el('div'),only=el('input',{type:'checkbox',checked:!!S.adv?.ready,disabled:!S.adv?.ready,onchange:()=>list(),style:'width:20px;height:20px'});
+ function list(){const w=S.q.trim();const rows=S.cat.manual.filter(m=>(!only.checked||S.adv.fits.includes(m.name))&&(!w||(m.name+m.what+m.section).includes(w)));let last='';box.replaceChildren(...rows.flatMap(m=>{const h=m.section!==last?[el('h2',{},last=m.section)]:[];return [...h,entryCard(m)]}),rows.length?'':el('p',{cls:'dim'},'لا توجد نتيجة.'))}
+ p.replaceChildren(el('p',{},'كل ميزة ذُكرت في القروب، وهل جرّبها أحد، وكيف تُنفذ.'),el('div',{cls:'row'},inp,el('label',{cls:'row',style:'cursor:pointer'},only,'المناسب لإجاباتي فقط')),box,el('h2',{},'تركتها عمدًا'),el('div',{cls:'card'},el('ul',{},S.cat.excluded.map(x=>el('li',{},el('b',{},x.name),': ',x.why)))));list()}
+(async()=>{nav();try{S.cat=await api('features');const j=await api('answers');if(j.advice.ready){S.ans=j.answers;S.adv=j.advice;S.step=-1}await refresh()}catch(e){say(e.message)}go('ask');setInterval(()=>api('ping').catch(()=>{}),30000);setInterval(async()=>{if(!S.busy&&S.page==='connect'&&!ok()&&S.dev?.status!=='noadb'){const b=S.dev?.status;await refresh(true);if(S.dev?.status!==b)drawConnect()}},5000)})();
+</script>
+</body>
+</html>
