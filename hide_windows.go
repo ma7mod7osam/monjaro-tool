@@ -16,8 +16,13 @@ func hideWindow(c *exec.Cmd) {
 
 const adbName = "adb.exe"
 
-// family اسم حزمة متجر مايكروسوفت إذا كان البرنامج مثبتًا منه، وإلا نص فارغ.
+// family: اسم حزمة متجر مايكروسوفت إذا كان البرنامج مثبتًا منه، وإلا نص فارغ.
+var testFamily string // للاختبار فقط، عبر ldflags
+
 func family() string {
+	if testFamily != "" {
+		return testFamily
+	}
 	p := syscall.NewLazyDLL("kernel32.dll").NewProc("GetCurrentPackageFamilyName")
 	if p.Find() != nil {
 		return ""

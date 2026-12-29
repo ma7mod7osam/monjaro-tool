@@ -420,6 +420,17 @@ func TestDownloadRefuses(t *testing.T) {
 		n.limit = true
 		r.prep("ok", Pick{ID: "app_aerial"})
 	})
+	t.Run("offline-at-the-car", func(t *testing.T) { // نزّل في البيت، وركّب بدون إنترنت
+		r, n := appRig(t)
+		p := []Pick{{ID: "app_aerial"}, {ID: "app_telegram"}, {ID: "app_gauto"}}
+		r.prep("ok", p...)
+		n.srv.Close()
+		r.s.lib.Latest = map[string]Rel{}
+		r.prep("ok", p...)
+		if j := r.run(p...); j.Result != "ok" {
+			t.Fatal(j)
+		}
+	})
 	t.Run("corrupted-on-disk", func(t *testing.T) {
 		r, _ := appRig(t)
 		p := Pick{ID: "app_aerial"}

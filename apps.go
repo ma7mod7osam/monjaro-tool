@@ -609,6 +609,16 @@ func (s *Server) have(a *SourceApp, w string) *APKInfo {
 	return i
 }
 
+// offline يستخدم ما نزل وفُحص من قبل إذا تعذّر الوصول إلى المصدر، مثل موقف السيارة بدون إنترنت.
+func (s *Server) offline(a *SourceApp, w string, err error) (*APKInfo, error) {
+	i := s.have(a, w)
+	if i == nil || s.stopped() {
+		return nil, err
+	}
+	s.logln("• " + a.Name + ": تعذّر الوصول إلى المصدر، فأستخدم " + i.VersionName + " المنزّل من قبل")
+	return i, nil
+}
+
 // fetch ينزّل التطبيق من مصدره ويتأكد منه. يوقف ويحذف الملف عند أي اختلاف.
 func (s *Server) fetch(a *SourceApp, w string) (*APKInfo, error) {
 	var r Rel
@@ -617,7 +627,7 @@ func (s *Server) fetch(a *SourceApp, w string) (*APKInfo, error) {
 	} else {
 		var err error
 		if r, err = s.latest(a, false); err != nil {
-			return nil, err
+			return s.offline(a, w, err)
 		}
 	}
 	if i := s.have(a, w); i != nil {
@@ -632,12 +642,12 @@ func (s *Server) fetch(a *SourceApp, w string) (*APKInfo, error) {
 	s.logln("▸ أنزّل " + strings.TrimSpace(a.Name+" "+r.Ver) + " من " + a.sourceName())
 	u, err := a.link(r)
 	if err != nil {
-		return nil, err
+		return s.offline(a, w, err)
 	}
 	t := filepath.Join(dataDir, "apk", a.ID+"-"+w+".tmp")
 	defer os.Remove(t)
 	if err := download(u, t, a.Insecure, 400<<20, s.progress); err != nil {
-		return nil, err
+		return s.offline(a, w, err)
 	}
 	i, err := readAPK(t)
 	if err != nil {
@@ -972,6 +982,9 @@ func (r *runner) installedVersion(pkg string) (string, uint64) {
 
 // checkSelf هل نُشر إصدار أحدث من هذا البرنامج؟
 func (s *Server) checkSelf(force bool) Rel {
+	if fromStore() { // المتجر يحدّث نسخته، فلا نسأل GitHub
+		return Rel{}
+	}
 	s.lib.mu.Lock()
 	r := s.lib.Self
 	s.lib.mu.Unlock()
