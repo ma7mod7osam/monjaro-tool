@@ -34,7 +34,7 @@ func newRig(t *testing.T) *rig {
 	dataDir = t.TempDir()
 	c := newDemoCar().car
 	c.Pkgs["org.broeuschmeul.android.gps.usb.provider"] = "/data/app/x-1/base.apk"
-	s := &Server{apks: map[string]*APKInfo{}, token: "tok", real: fakeADB{c}}
+	s := &Server{apks: map[string]*APKInfo{}, token: "tok", real: fakeADB{c}, lib: openLibrary(dataDir), owners: map[string]string{}}
 	return &rig{t, s, c, s.handler(1234)}
 }
 
@@ -384,7 +384,7 @@ func TestRealAPK(t *testing.T) {
 	if os.IsNotExist(err) || (err != nil && i == nil && !fileExists(ohAPK)) {
 		t.Skip()
 	}
-	if err != nil || i.Package != ohPkg || i.SHA256 != ohSHA || i.MinSDK > 28 {
+	if err != nil || i.Package != ohPkg || i.SHA256 != appByID("openheadunit").Tried.SHA || i.MinSDK > 28 {
 		t.Fatal(i, err)
 	}
 	if err := checkAPK(&Device{SDK: 28, ABIs: []string{"arm64-v8a"}}, i); err != nil {

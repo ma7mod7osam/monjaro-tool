@@ -20,6 +20,12 @@ func newDemoCar() *demoCar {
 		}
 		return ""
 	}
+	c.APKVer = func(p string) (int, string) {
+		if i, err := readAPK(p); err == nil {
+			return int(i.VersionCode), i.VersionName
+		}
+		return 0, ""
+	}
 	return &demoCar{car: c}
 }
 

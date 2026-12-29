@@ -9,13 +9,13 @@ import (
 	"time"
 )
 
-const version = "1.1"
+const version = "1.2"
 
 func main() {
 	noBrowser := flag.Bool("no-browser", false, "لا تفتح المتصفح (للاختبار)")
 	flag.Parse()
 	dataDir = pickDataDir()
-	s := &Server{apks: map[string]*APKInfo{}, token: newToken(), last: time.Now(), demo: newDemoCar()}
+	s := &Server{apks: map[string]*APKInfo{}, token: newToken(), last: time.Now(), demo: newDemoCar(), lib: openLibrary(dataDir), owners: map[string]string{}}
 	os.MkdirAll(filepath.Join(dataDir, "logs"), 0o755)
 	s.logF, _ = os.OpenFile(filepath.Join(dataDir, "logs", time.Now().Format("2006-01-02")+".txt"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if old, _ := filepath.Glob(filepath.Join(dataDir, "*", "*.tmp")); old != nil {

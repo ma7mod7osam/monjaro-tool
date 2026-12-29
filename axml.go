@@ -27,6 +27,16 @@ type APKInfo struct {
 	MinSDK      int      `json:"minSdk"`
 	ABIs        []string `json:"abis"`
 	Split       bool     `json:"split"`
+	Perms       []string `json:"perms,omitempty"`
+}
+
+func (a *APKInfo) wants(perm string) bool {
+	for _, p := range a.Perms {
+		if p == perm {
+			return true
+		}
+	}
+	return false
 }
 
 func fileSHA256(p string) (string, int64, error) {
@@ -167,10 +177,11 @@ func parseAXML(b []byte, info *APKInfo) (err error) {
 					if an == "minSdkVersion" && dt >= 0x10 {
 						info.MinSDK = int(data)
 					}
+				case "uses-permission", "uses-permission-sdk-23":
+					if an == "name" && val != "" {
+						info.Perms = append(info.Perms, val)
+					}
 				}
-			}
-			if name == "application" {
-				return nil
 			}
 		}
 		off += size

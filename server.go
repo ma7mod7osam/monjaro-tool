@@ -32,21 +32,30 @@ type Job struct {
 	Result  string   `json:"result"` // ok, partial, failed, stopped
 	Reboot  bool     `json:"reboot"`
 	After   []string `json:"after"`
+	Figs    []string `json:"figs"`   // صور الخطوات الباقية على المستخدم
+	Opens   []Play   `json:"opens"`  // تطبيقات ثُبّتت وتنفتح على الشاشة بضغطة
+	Phones  []*Phone `json:"phones"` // ما يحتاجه الجوال
+	Bytes   int64    `json:"bytes"`
+	OfBytes int64    `json:"ofBytes"`
 }
 
 type Server struct {
-	mu       sync.Mutex
-	real     ADB
-	demo     *demoCar
-	useDemo  bool
-	job      Job
-	stop     bool
-	busy     bool
-	apks     map[string]*APKInfo
-	last     time.Time
-	compared map[string]Compared
-	token    string
-	logF     *os.File
+	mu        sync.Mutex
+	real      ADB
+	demo      *demoCar
+	useDemo   bool
+	job       Job
+	stop      bool
+	busy      bool
+	apks      map[string]*APKInfo
+	last      time.Time
+	compared  map[string]Compared
+	lib       *Library
+	updates   []UpdateRow
+	conflicts []Conflict
+	owners    map[string]string
+	token     string
+	logF      *os.File
 }
 
 var dataDir string
@@ -111,11 +120,13 @@ type Pick struct {
 	Pkg     string `json:"pkg"`
 	APK     string `json:"apk"`     // sha256 لملف رُفع سابقًا
 	Replace bool   `json:"replace"` // احذف المثبت أولًا لأن توقيعه مختلف
+	Ver     string `json:"ver"`     // latest = الأحدث حتى لو لم يُجرّب
 }
 
 type planned struct {
-	f   *Feature
-	ops []Op
+	f    *Feature
+	ops  []Op
+	note string
 }
 
 func (s *Server) plan(d *Device, picks []Pick) ([]planned, error) {
@@ -125,6 +136,7 @@ func (s *Server) plan(d *Device, picks []Pick) ([]planned, error) {
 	if len(picks) == 0 {
 		return nil, errors.New("ما اخترت أي ميزة")
 	}
+	picks = expand(picks)
 	var out []planned
 	installs := map[string]bool{}
 	for i := range features { // الترتيب ثابت من القائمة وليس من ترتيب الاختيار
@@ -146,6 +158,21 @@ func (s *Server) plan(d *Device, picks []Pick) ([]planned, error) {
 				}
 				installs[apk.Package] = true
 			}
+			note := ""
+			if f.app != nil {
+				w := f.app.which(p.Ver)
+				if apk = s.have(f.app, w); apk == nil {
+					return nil, fmt.Errorf("%s: لم يُنزّل بعد", f.Name)
+				}
+				if err := checkAPK(d, apk); err != nil {
+					return nil, fmt.Errorf("%s: %w", f.Name, err)
+				}
+				if installs[apk.Package] {
+					return nil, fmt.Errorf("%s له نفس اسم حزمة تطبيق آخر اخترته. اختر واحدًا", f.Name)
+				}
+				installs[apk.Package] = true
+				note = f.app.triedNote(w, apk)
+			}
 			if f.Param != nil && f.Param.Kind == "pkg" {
 				ok := false
 				for _, c := range f.Param.Choices {
@@ -158,14 +185,19 @@ func (s *Server) plan(d *Device, picks []Pick) ([]planned, error) {
 			if f.Param != nil && f.Param.Kind == "anypkg" && !validPkg(p.Pkg) {
 				return nil, errors.New("اسم تطبيق غير صالح")
 			}
-			ops, err := f.plan(d, p.Pkg, apk)
-			if err != nil {
-				return nil, fmt.Errorf("%s: %w", f.Name, err)
+			var ops []Op
+			if f.app != nil {
+				ops = f.app.appOps(apk)
+			} else {
+				var err error
+				if ops, err = f.plan(d, p.Pkg, apk); err != nil {
+					return nil, fmt.Errorf("%s: %w", f.Name, err)
+				}
 			}
 			if p.Replace && apk != nil {
 				ops = append([]Op{{Kind: "uninstall", Pkg: apk.Package, Desc: "حذف النسخة القديمة من " + apk.Package + " بعد حفظ ملفها"}}, ops...)
 			}
-			out = append(out, planned{f, ops})
+			out = append(out, planned{f, ops, note})
 		}
 	}
 	if len(out) == 0 {
@@ -279,6 +311,20 @@ func (s *Server) runPlan(d *Device, pl []planned) (string, bool, []string) {
 			okN++
 			reboot = reboot || p.f.Reboot
 			after = append(after, p.f.After...)
+			if a := p.f.app; a != nil {
+				s.mu.Lock()
+				if a.ID == "openheadunit" {
+					s.job.Figs = append(s.job.Figs, "forget", "openapp", "aa")
+				}
+				s.job.Figs = append(s.job.Figs, a.Figs...)
+				if !a.Part && len(a.After) > 0 || a.ID == "openheadunit" {
+					s.job.Opens = append(s.job.Opens, Play{a.Name, p.ops[0].Pkg})
+				}
+				if a.Phone != nil {
+					s.job.Phones = append(s.job.Phones, a.Phone)
+				}
+				s.mu.Unlock()
+			}
 		} else {
 			badN++
 			s.logln("  وقفت عند هذه الميزة وما كملت خطواتها")
@@ -406,7 +452,7 @@ func (s *Server) handler(port int) http.Handler {
 	})
 	api("ping", func(r *http.Request) (any, error) { return "ok", nil })
 	api("features", func(r *http.Request) (any, error) {
-		return map[string]any{"features": features, "excluded": excluded, "manual": manual, "latest": latest, "version": version, "proven": provenFirmware, "dataDir": dataDir}, nil
+		return map[string]any{"features": features, "excluded": excluded, "manual": manual, "apps": appList(), "version": version, "proven": provenFirmware, "store": fromStore(), "dataDir": dataDir}, nil
 	})
 	api("device", func(r *http.Request) (any, error) {
 		s.mu.Lock()
@@ -496,22 +542,97 @@ func (s *Server) handler(port int) http.Handler {
 		}
 		return keep(p, name)
 	})
-	api("openheadunit", func(r *http.Request) (any, error) {
-		if r.Method != "POST" {
-			return nil, errors.New("طلب غير صالح")
+	api("adbget", func(r *http.Request) (any, error) {
+		var v struct{ Agree bool }
+		if err := body(r, &v); err != nil {
+			return nil, err
 		}
-		return "ok", s.start("download", 1, func() (string, bool, []string) {
-			if err := fetchOpenHeadunit(s.logln); err != nil {
+		if !v.Agree {
+			return nil, errors.New("وافق على شروط قوقل أولًا")
+		}
+		return "ok", s.start("adb", 1, func() (string, bool, []string) {
+			s.logln("▸ وافقت على شروط قوقل. أنزّل platform-tools من dl.google.com")
+			t := filepath.Join(dataDir, "tmp", "platform-tools.tmp")
+			defer os.Remove(t)
+			err := download(adbURL, t, false, 200<<20, s.progress)
+			if err == nil {
+				err = installPlatformTools(t)
+			}
+			if err != nil {
 				s.logln("✗ " + err.Error())
 				return "failed", false, nil
 			}
-			s.logln("✓ الملف جاهز، وبصمته مطابقة للنسخة المجرّبة")
+			s.mu.Lock()
+			s.real = nil
+			s.mu.Unlock()
+			s.logln("✓ الأداة جاهزة")
 			s.step()
 			return "ok", false, nil
 		})
 	})
-	api("files", func(r *http.Request) (any, error) {
-		return map[string]bool{"openHeadunit": ohReady()}, nil
+	api("prepare", func(r *http.Request) (any, error) {
+		var v struct{ Picks []Pick }
+		if err := body(r, &v); err != nil {
+			return nil, err
+		}
+		p := expand(v.Picks)
+		n := 0
+		for _, x := range p {
+			if f := feature(x.ID); f != nil && f.app != nil {
+				n++
+			}
+		}
+		return "ok", s.start("prepare", n, func() (string, bool, []string) { return s.prepare(p) })
+	})
+	api("conflicts", func(r *http.Request) (any, error) { s.mu.Lock(); defer s.mu.Unlock(); return s.conflicts, nil })
+	api("checkupdates", func(r *http.Request) (any, error) {
+		if r.Method != "POST" {
+			return nil, errors.New("طلب غير صالح")
+		}
+		return "ok", s.start("updates", len(apps)+1, s.checkUpdates)
+	})
+	api("updates", func(r *http.Request) (any, error) {
+		s.mu.Lock()
+		rows := s.updates
+		s.mu.Unlock()
+		return map[string]any{"rows": rows}, nil
+	})
+	api("self", func(r *http.Request) (any, error) {
+		x := s.checkSelf(false)
+		return map[string]any{"current": version, "latest": x.Ver, "url": x.URL, "date": x.Date, "err": x.Err, "store": fromStore(), "update": x.Ver != "" && cmpVer(x.Ver, version) > 0}, nil
+	})
+	api("openapp", func(r *http.Request) (any, error) {
+		var v struct{ Pkg string }
+		if err := body(r, &v); err != nil {
+			return nil, err
+		}
+		if !validPkg(v.Pkg) {
+			return nil, errors.New("اسم تطبيق غير صالح")
+		}
+		return "ok", s.screen("monkey -p " + v.Pkg + " -c android.intent.category.LAUNCHER 1")
+	})
+	api("market", func(r *http.Request) (any, error) { // يفتح صفحة التطبيق الأصلي في متجر Aurora على الشاشة
+		var v struct{ Pkg string }
+		if err := body(r, &v); err != nil {
+			return nil, err
+		}
+		ok := false
+		for i := range manual {
+			for _, p := range manual[i].Play {
+				ok = ok || p.Pkg == v.Pkg
+			}
+		}
+		if !ok {
+			return nil, errors.New("تطبيق غير معروف")
+		}
+		d := detect(s.adb(), false)
+		if d.Status != "ok" {
+			return nil, errors.New(d.Message)
+		}
+		if (&runner{a: s.adb(), d: d}).pkgPath("com.aurora.store") == "" {
+			return nil, errors.New("ثبّت متجر Aurora أولًا. اختره من قسم المتاجر والملفات، والبرنامج يثبّته")
+		}
+		return "ok", s.screen("am start -a android.intent.action.VIEW -d market://details?id=" + v.Pkg + " -p com.aurora.store")
 	})
 	api("answers", func(r *http.Request) (any, error) {
 		if r.Method == "GET" {
@@ -557,10 +678,11 @@ func (s *Server) handler(port int) http.Handler {
 			Steps    []string `json:"steps"`
 			Commands []string `json:"commands"`
 			Differs  bool     `json:"differs"`
+			Note     string   `json:"note"`
 		}
 		var rows []row
 		for _, p := range pl {
-			x := row{Name: p.f.Name, Risk: p.f.Risk, Risks: p.f.Risks, Undo: p.f.Undo, Differs: p.f.Strict && d.Match != "same"}
+			x := row{Name: p.f.Name, Risk: p.f.Risk, Risks: p.f.Risks, Undo: p.f.Undo, Differs: p.f.Strict && d.Match != "same", Note: p.note}
 			for _, o := range p.ops {
 				x.Steps = append(x.Steps, o.Desc)
 				x.Commands = append(x.Commands, o.Commands()...)
@@ -621,7 +743,7 @@ func (s *Server) handler(port int) http.Handler {
 		}
 		f := &Feature{Name: "حذف " + name}
 		op := Op{Kind: "uninstall", Pkg: v.Pkg, Desc: "حذف " + name + " بعد حفظ نسخة منه"}
-		return "ok", s.start("run", 1, func() (string, bool, []string) { return s.runPlan(d, []planned{{f, []Op{op}}}) })
+		return "ok", s.start("run", 1, func() (string, bool, []string) { return s.runPlan(d, []planned{{f: f, ops: []Op{op}}}) })
 	})
 	api("history", func(r *http.Request) (any, error) { return s.sessions(), nil })
 	api("undo", func(r *http.Request) (any, error) {
@@ -723,25 +845,10 @@ func (s *Server) handler(port int) http.Handler {
 		})
 	})
 	api("compared", func(r *http.Request) (any, error) { s.mu.Lock(); defer s.mu.Unlock(); return s.compared, nil })
-	api("useoh", func(r *http.Request) (any, error) { // يضيف ملف Open Headunit المحمّل لقائمة الملفات
-		if !ohReady() {
-			return nil, errors.New("نزّل الملف أولًا")
-		}
-		i, err := readAPK(ohPath())
-		if err != nil {
-			return nil, err
-		}
-		i.File = ohFile
-		s.mu.Lock()
-		s.apks[i.SHA256] = i
-		s.mu.Unlock()
-		return i, nil
-	})
 	open := map[string]string{
 		"settings": "am start -a android.settings.SETTINGS",
 		"wifi":     "am start -a android.settings.WIFI_SETTINGS",
 		"apps":     "am start -a android.settings.APPLICATION_SETTINGS",
-		"ohu":      "monkey -p " + ohPkg + " -c android.intent.category.LAUNCHER 1",
 	}
 	api("open", func(r *http.Request) (any, error) {
 		var v struct{ What string }
@@ -749,15 +856,10 @@ func (s *Server) handler(port int) http.Handler {
 			return nil, err
 		}
 		cmd, ok := open[v.What]
-		d := detect(s.adb(), false)
-		if !ok || d.Status != "ok" {
-			return nil, errors.New("السيارة غير متصلة")
+		if !ok {
+			return nil, errors.New("طلب غير معروف")
 		}
-		out, err := d.sh(s.adb(), cmd)
-		if err != nil || strings.Contains(out, "Error") || strings.Contains(out, "No activities") {
-			return nil, errors.New("ما انفتحت على الشاشة: " + firstLine(out, err))
-		}
-		return "ok", nil
+		return "ok", s.screen(cmd)
 	})
 	api("reboot", func(r *http.Request) (any, error) {
 		var v struct{ Parked bool }
@@ -785,6 +887,19 @@ func (s *Server) handler(port int) http.Handler {
 	return mux
 }
 
+// screen يفتح شيئًا على شاشة السيارة. لا يغيّر إعدادًا.
+func (s *Server) screen(cmd string) error {
+	d := detect(s.adb(), false)
+	if d.Status != "ok" {
+		return errors.New(d.Message)
+	}
+	out, err := d.sh(s.adb(), cmd)
+	if err != nil || strings.Contains(out, "Error") || strings.Contains(out, "No activities") {
+		return errors.New("ما انفتحت على الشاشة: " + firstLine(out, err))
+	}
+	return nil
+}
+
 // Compared نتيجة مقارنة ملف جديد بالمثبت على الشاشة. قراءة فقط، لا تغيّر شيئًا.
 type Compared struct {
 	State   string `json:"state"`  // missing, update, same, older, system
@@ -803,16 +918,8 @@ func (s *Server) compare(d *Device, apk *APKInfo) Compared {
 		return Compared{State: "system", Text: "تطبيق من نظام السيارة، ولن يلمسه البرنامج"}
 	}
 	c := Compared{Signer: "unknown"}
-	out, _ := r.sh("dumpsys package " + apk.Package)
-	code := uint64(0)
-	for _, l := range strings.Fields(out) {
-		if x, ok := strings.CutPrefix(l, "versionCode="); ok && code == 0 {
-			fmt.Sscanf(x, "%d", &code)
-		}
-		if x, ok := strings.CutPrefix(l, "versionName="); ok && c.Version == "" {
-			c.Version = x
-		}
-	}
+	var code uint64
+	c.Version, code = r.installedVersion(apk.Package)
 	switch {
 	case code == 0 || uint64(apk.VersionCode) > code:
 		c.State, c.Text = "update", "المثبت "+c.Version+"، والملف أحدث "+apk.VersionName
@@ -841,48 +948,6 @@ func (s *Server) compare(d *Device, apk *APKInfo) Compared {
 	return c
 }
 
-func ohPath() string { return filepath.Join(dataDir, "apk", ohFile) }
-
-func ohReady() bool {
-	h, _, err := fileSHA256(ohPath())
-	return err == nil && h == ohSHA
-}
-
-func fetchOpenHeadunit(log func(string)) error {
-	if ohReady() {
-		return nil
-	}
-	log("أنزّل Open Headunit 4.0.0 من صفحة مطوره على GitHub")
-	c := &http.Client{Timeout: 15 * time.Minute}
-	r, err := c.Get(ohURL)
-	if err != nil {
-		return errors.New("تعذّر التنزيل. تأكد من الإنترنت على الكمبيوتر")
-	}
-	defer r.Body.Close()
-	if r.StatusCode != 200 {
-		return fmt.Errorf("تعذّر التنزيل (%d)", r.StatusCode)
-	}
-	if err := os.MkdirAll(filepath.Dir(ohPath()), 0o755); err != nil {
-		return err
-	}
-	t := ohPath() + ".tmp"
-	f, err := os.Create(t)
-	if err != nil {
-		return err
-	}
-	_, err = io.Copy(f, io.LimitReader(r.Body, 200<<20))
-	f.Close()
-	if err != nil {
-		os.Remove(t)
-		return errors.New("انقطع التنزيل")
-	}
-	if h, _, _ := fileSHA256(t); h != ohSHA {
-		os.Remove(t)
-		return errors.New("بصمة الملف لا تطابق النسخة المجرّبة، فحذفته")
-	}
-	return os.Rename(t, ohPath())
-}
-
 func openBrowser(u string) {
 	var c *exec.Cmd
 	switch runtime.GOOS {
@@ -903,6 +968,11 @@ func openBrowser(u string) {
 }
 
 func pickDataDir() string {
+	if d := packagedDir(); d != "" { // نسخة متجر مايكروسوفت: مجلد البرنامج للقراءة فقط
+		if os.MkdirAll(d, 0o755) == nil {
+			return d
+		}
+	}
 	if exe, err := os.Executable(); err == nil {
 		d := filepath.Join(filepath.Dir(exe), "MonjaroData")
 		if os.MkdirAll(d, 0o755) == nil {

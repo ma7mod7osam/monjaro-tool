@@ -108,7 +108,14 @@ var extraEntries = map[string][]string{
 	"sound":     {"Poweramp Equalizer"},
 }
 
-var extraFeatures = map[string][]string{"maps": {"mock", "maps_speed"}, "sound": {"equalizer"}}
+// extraFeatures ما ينفذه البرنامج لكل طلب زيادة. الأول يُختار تلقائيًا إذا كان في extraPicks.
+var extraFeatures = map[string][]string{
+	"maps": {"app_gnss", "app_usbgps", "mock", "maps_speed"}, "sound": {"equalizer"},
+	"cluster": {"app_mconfig", "app_mspeed", "app_mhud", "app_mdrive"}, "steering": {"app_mconfig"},
+	"media": {"app_aurora", "app_microg"}, "passenger": {"app_msaver", "app_aerial"},
+}
+
+var extraPicks = map[string]string{"cluster": "app_mconfig", "steering": "app_mconfig", "media": "app_aurora", "sound": "app_aurora"}
 
 func entry(name string) *Entry {
 	for i := range manual {
@@ -177,13 +184,25 @@ func advise(a Answers) Advice {
 				r.Extras = append(r.Extras, n)
 			}
 		}
-		r.Features = append(r.Features, extraFeatures[x]...)
+		for _, f := range extraFeatures[x] {
+			if !slices.Contains(r.Features, f) {
+				r.Features = append(r.Features, f)
+			}
+		}
+		if p := extraPicks[x]; p != "" {
+			if !slices.Contains(r.Picks, p) {
+				r.Picks = append(r.Picks, p)
+			}
+			if !slices.Contains(r.Features, p) {
+				r.Features = append(r.Features, p)
+			}
+		}
 	}
 	if a.Prefer == "with" {
 		withPiece(a, &r)
 	} else {
 		if android {
-			r.Features = append(r.Features, "open_headunit")
+			r.Features = append(r.Features, "open_headunit", "app_gauto", "app_diauto")
 			androidFree(a, &r)
 		}
 		if iphone {
@@ -193,6 +212,9 @@ func advise(a Answers) Advice {
 		if a.Has != "none" {
 			r.Notes = append(r.Notes, "خلّ قطعتك عندك احتياطًا. لا توصّلها وقت البرمجة، ولا تشغّلها مع التطبيق في نفس الوقت.")
 		}
+	}
+	if slices.Contains(r.Picks, "app_aurora") && !slices.Contains(r.Picks, "wifi") { // المتجر يحتاج إنترنت على الشاشة
+		r.Picks = append(r.Picks, "wifi")
 	}
 	if a.Phone == "both" {
 		for i := range r.Best {
@@ -212,33 +234,36 @@ func advise(a Answers) Advice {
 	return r
 }
 
+const auto = "اضغط «اعتمد هذه الخطة»، والبرنامج ينزّل ويثبّت ويضبط."
+
 func androidFree(a Answers, r *Advice) {
-	oh := sol(eOH, "البرنامج ينزّله ويثبّته ويعطيه صلاحياته بنفسه، وهو مجاني ومفتوح المصدر.", "open_headunit",
-		"اضغط «اعتمد هذه الخطة»، والبرنامج يختار لك الواي فاي والتطبيق.", "وصّل السيارة ونفّذ.", "اقترن بالجوال حسب الخطوات التي تظهر بعد التنفيذ.")
-	ga := sol(eGAuto, "نسخة القروب المعدلة للمونجارو، وتعرض الخرائط على شاشة السائق والبروجيكتور.", "install_apk",
-		"نزّل ملف G-Auto 1.2.0 من القروب، رسالة رقم 55774.", "اختر الملف في صفحة المميزات ونفّذ.", "شغّل نقطة اتصال السيارة على 5GHz وانسخ اسمها وكلمة مرورها داخل GAuto.")
-	hur := sol(eHUR, "الأقدم تجربة في القروب، لكنه مدفوع بنحو 20 ريال.", "install_apk",
-		"اشترِ التطبيق، ثم اختر ملفه في صفحة المميزات.", "ثبّت WiFi Helper في الجوال.")
+	oh := sol(eOH, "مجاني ومفتوح المصدر.", "open_headunit",
+		auto, "تقترن بالجوال من شاشة السيارة، والصور تظهر لك وقتها.")
+	ga := sol(eGAuto, "نسخة معدلة للمونجارو، وتعرض الخرائط على شاشة السائق والبروجيكتور.", "app_gauto",
+		auto, "تشغّل نقطة اتصال السيارة على 5GHz وتنسخ اسمها وكلمة مرورها داخل GAuto.")
+	hur := sol(eHUR, "الأقدم تجربة في القروب، لكنه مدفوع بنحو 20 ريال.", "app_aurora",
+		"البرنامج يثبّت متجر Aurora ويفتح لك صفحة التطبيق على الشاشة، وتشتريه بحسابك.", "ثبّت WiFi Helper في الجوال.")
 	if slices.Contains(a.Extras, "cluster") {
 		r.Headline = "أندرويد أوتو بدون قطعة ممكن، والأنسب لك GAuto لأنك تبي شاشة السائق."
 		r.Best = append(r.Best, ga)
+		r.Picks = append(r.Picks, "app_gauto")
 		r.Others = append(r.Others, oh, hur)
 		r.Notes = append(r.Notes, "اختر GAuto أو Open Headunit وليس الاثنين، لأن لهما نفس اسم الحزمة.")
 		return
 	}
-	r.Headline = "أندرويد أوتو بدون قطعة ممكن، والأسهل لك Open Headunit لأن البرنامج يسويه كامل."
+	r.Headline = "أندرويد أوتو بدون قطعة ممكن، وأقترح Open Headunit لأنه نجح مع كل من ذكره في القروب."
 	r.Best = append(r.Best, oh)
 	r.Others = append(r.Others, ga, hur)
 	r.Picks = append(r.Picks, "open_headunit")
 }
 
 func iphoneFree(a Answers, r *Advice) {
-	di := sol(eDiPlay, "كاربلاي لاسلكي أو سلكي بدون أي قطعة.", "install_apk",
-		"نزّل ملف DiPlay من القروب، رسالة رقم 54350.", "اختر الملف في صفحة المميزات ونفّذ.", "شغّل نقطة اتصال السيارة على 5GHz، وأغلق واي فاي السيارة أثناء المكالمات إذا تقطع الصوت.")
+	di := sol(eDiPlay, "كاربلاي لاسلكي أو سلكي بدون أي قطعة.", "app_diplay",
+		auto, "شغّل نقطة اتصال السيارة على 5GHz، وأغلق واي فاي السيارة أثناء المكالمات إذا تقطع الصوت.")
 	h := "كاربلاي بدون قطعة ممكن بتطبيق DiPlay."
 	if a.Factory == "yes" {
 		h = "عندك كاربلاي أصلًا، وDiPlay يعطيك كاربلاي لاسلكي بدون قطعة."
-		r.Others = append(r.Others, sol(eMPlay, "يجعل كاربلاي الأصلي لاسلكيًا.", "install_apk", "نزّل التطبيقين من القروب، رسالة رقم 56407.", "ثبّت Bridge ثم Connect، ثم أعد تشغيل الشاشة."))
+		r.Others = append(r.Others, sol(eMPlay, "يجعل كاربلاي الأصلي لاسلكيًا.", "install_apk", "ملفه لازم يكون عندك، لأن مطوره ينشره في تيليجرام فقط.", "ثبّت Bridge ثم Connect من «تثبيت تطبيقات من ملفات عندك»، ثم أعد تشغيل الشاشة."))
 	} else if a.Model != "2023" {
 		r.Others = append(r.Others, dealer())
 	}
@@ -247,6 +272,8 @@ func iphoneFree(a Answers, r *Advice) {
 	}
 	r.Headline = h
 	r.Best = append(r.Best, di)
+	r.Features = append(r.Features, "app_diplay")
+	r.Picks = append(r.Picks, "app_diplay")
 }
 
 func dealer() Solution {
@@ -254,12 +281,16 @@ func dealer() Solution {
 }
 
 func withPiece(a Answers, r *Advice) {
-	kit := sol(eKit, "يشغّل كاربلاي وأندرويد أوتو، وهو أكثر ما استخدمه القروب.", "install_apk",
-		"نزّل AutoKit من القروب، رسالة رقم 13594.", "اختر الملف في صفحة المميزات ونفّذ.", "أطفئ مفتاح ADB وأعد تشغيل الشاشة، ثم وصّل القطعة. القطعة لا تعمل والمفتاح شغال.")
+	kit := sol(eKit, "يشغّل كاربلاي وأندرويد أوتو، وهو أكثر ما استخدمه القروب.", "app_autokit",
+		auto, "أطفئ مفتاح ADB وأعد تشغيل الشاشة، ثم وصّل القطعة. القطعة لا تعمل والمفتاح شغال.")
 	carbit := sol(eCarbit, "بدون برمجة ولا كمبيوتر.", "", "وصّل القطعة وافتح CarbitLink في الشاشة.", "تأكد أن مفتاح ADB مطفي.")
 	box := sol(eBox, "جهاز أندرويد كامل للأفلام والتطبيقات.", "", "وصّل البوكس بمنفذ البيانات.")
+	if a.Has == "dongle" || a.Has == "none" || a.Has == "other" {
+		r.Features = append(r.Features, "app_autokit")
+	}
 	switch a.Has {
 	case "dongle":
+		r.Picks = append(r.Picks, "app_autokit")
 		r.Headline = "قطعتك تحتاج تطبيق AutoKit على الشاشة، والبرنامج يثبّته."
 		r.Best = append(r.Best, kit)
 	case "carbit":
@@ -271,7 +302,7 @@ func withPiece(a Answers, r *Advice) {
 		} else {
 			r.Headline = "البوكس لا يعمل وحده على شاشتك، ويحتاج كاربلاي أو أندرويد أوتو أولًا."
 			box.Steps = []string{"إذا كان البوكس يدعم أندرويد أوتو فثبّت HUR على الشاشة.", "إذا كان يدعم كاربلاي فقط فاحصل على كاربلاي من الوكالة، أو استخدم دنقل Carlinkit."}
-			r.Others = append(r.Others, sol(eHUR, "يعطي البوكس أندرويد أوتو على الشاشة.", "install_apk", "اشترِ التطبيق ثم اختر ملفه في صفحة المميزات."), dealer())
+			r.Others = append(r.Others, sol(eHUR, "يعطي البوكس أندرويد أوتو على الشاشة.", "app_aurora", "البرنامج يثبّت متجر Aurora ويفتح لك صفحة التطبيق، وتشتريه بحسابك."), dealer())
 		}
 		r.Best = append(r.Best, box)
 	case "other":

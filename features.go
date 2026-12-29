@@ -8,10 +8,7 @@ import (
 const provenFirmware = "20.24.10.23024.41151"
 
 const (
-	ohURL    = "https://github.com/andreknieriem/open-headunit/releases/download/v.4.0.0/com.andrerinas.headunitrevived_4.0.0.apk"
-	ohSHA    = "5e6ac16c528d06a26b6ce764cf56a6e26dc72b70d45a4df1e64239c74e0db908"
 	ohPkg    = "com.andrerinas.headunitrevived"
-	ohFile   = "open-headunit-4.0.0.apk"
 	wifiProp = "persist.service.wifi.ipcp"
 	mockOp   = "android:mock_location"
 )
@@ -41,20 +38,21 @@ type Param struct {
 }
 
 type Feature struct {
-	ID     string   `json:"id"`
-	Group  string   `json:"group"`
-	Name   string   `json:"name"`
-	What   string   `json:"what"`
-	Status string   `json:"status"` // proven, mixed, claimed
-	Proof  string   `json:"proof"`
-	Risk   string   `json:"risk"` // low, mid
-	Risks  string   `json:"risks"`
-	Undo   string   `json:"undo"`
-	After  []string `json:"after,omitempty"`
-	Param  *Param   `json:"param,omitempty"`
-	Reboot bool     `json:"reboot,omitempty"`
-	Hidden bool     `json:"hidden,omitempty"` // خطوات الإرجاع، تظهر في صفحتها فقط
-	Strict bool     `json:"strict,omitempty"` // تحتاج تأكيدًا إضافيًا إذا اختلف إصدار الشاشة
+	ID     string     `json:"id"`
+	Group  string     `json:"group"`
+	Name   string     `json:"name"`
+	What   string     `json:"what"`
+	Status string     `json:"status"` // proven, mostly, mixed, claimed
+	Proof  string     `json:"proof"`
+	Risk   string     `json:"risk"` // low, mid
+	Risks  string     `json:"risks"`
+	Undo   string     `json:"undo"`
+	After  []string   `json:"after,omitempty"`
+	Param  *Param     `json:"param,omitempty"`
+	Reboot bool       `json:"reboot,omitempty"`
+	Hidden bool       `json:"hidden,omitempty"` // خطوات الإرجاع، تظهر في صفحتها فقط
+	Strict bool       `json:"strict,omitempty"` // تحتاج تأكيدًا إضافيًا إذا اختلف إصدار الشاشة
+	app    *SourceApp // ينزّله البرنامج من مصدره
 	plan   func(d *Device, pkg string, apk *APKInfo) ([]Op, error)
 }
 
@@ -104,17 +102,17 @@ var features = []Feature{
 	{
 		ID: "wifi", Group: "الأساس", Name: "تفعيل الواي فاي في الشاشة",
 		What:   "يشغّل وحدة الواي فاي المقفلة من المصنع. تحتاجه كل التطبيقات التي تستخدم الإنترنت، وأندرويد أوتو اللاسلكي.",
-		Status: "proven", Proof: "7 أعضاء على الأقل أكدوا أنها اشتغلت، و8 واجهوا مشكلة وأغلبها من نقص إعادة التشغيل أو كتابة الأمر. وصفها أيضًا مصدران روسيان على GitHub.",
+		Status: "mostly", Proof: "7 أعضاء على الأقل أكدوا أنها اشتغلت، و8 واجهوا مشكلة وأغلبها من نقص إعادة التشغيل أو كتابة الأمر. وصفها أيضًا مصدران روسيان على GitHub.",
 		Risk: "low", Risks: "قيمة واحدة في إعدادات النظام، ولا يلمس ملفات النظام. إعادة ضبط المصنع ترجعها.",
 		Undo: "يرجع القيمة الأصلية التي قرأها قبل التغيير.", Reboot: true, Strict: true,
-		After: []string{"بعد إعادة التشغيل افتح «إعدادات الواي فاي» من صفحة التراجع والتطبيقات، وشغّل الواي فاي."},
+		After: []string{"بعد إعادة التشغيل افتح «إعدادات الواي فاي» من صفحة الإرجاع والحذف هنا، وشغّل الواي فاي."},
 		plan:  func(d *Device, _ string, _ *APKInfo) ([]Op, error) { return []Op{wifiOp()}, nil },
 	},
 	{
 		ID: "open_headunit", Group: "أندرويد أوتو بدون قطعة", Name: "أندرويد أوتو بتطبيق Open Headunit",
 		What:   "يثبّت تطبيقًا مفتوح المصدر يشغّل أندرويد أوتو على شاشة السيارة نفسها، لاسلكيًا أو بالسلك، بدون الدنقل.",
 		Status: "proven", Proof: "عضوان في القروب شغّلوه، ومالك مونجارو 2024 وثّق نجاحه على GitHub بإصدار 20.24.10.23024.41151. لم أجد تجربة موثقة على إصدار آخر.",
-		Risk: "low", Risks: "التطبيق ينفصل أحيانًا، وزر التشغيل والإيقاف في الدركسون لا يصل إليه. إذا عندك DiAuto أو GAuto فاحذفه أولًا لأن لها نفس اسم الحزمة.",
+		Risk: "low", Risks: "التطبيق ينفصل أحيانًا، وزر التشغيل والإيقاف في الدركسون لا يصل إليه. له نفس اسم حزمة GAuto وDiAuto، فلا يجتمع معهما.",
 		Undo: "يحذف التطبيق إذا لم يكن موجودًا من قبل، أو يرجع نسختك السابقة.", Strict: true,
 		After: []string{
 			"احذف اقتران البلوتوث القديم من الجوال ومن السيارة.",
@@ -122,16 +120,10 @@ var features = []Feature{
 			"من الجوال: إعدادات أندرويد أوتو، ثم توصيل سيارة، ثم اقترن بالبلوتوث من هناك.",
 			"إذا الجوال عليه VPN فاستثنِ منه أندرويد أوتو وخدمات Google Play.",
 		},
-		plan: func(d *Device, _ string, _ *APKInfo) ([]Op, error) {
-			if !ohReady() {
-				return nil, errors.New("نزّل ملف التطبيق أولًا")
-			}
-			return append([]Op{{Kind: "install", Pkg: ohPkg, APK: ohPath(), All: true, Desc: "تثبيت Open Headunit 4.0.0"}}, headunitOps()...), nil
-		},
 	},
 	{
 		ID: "install_apk", Group: "تثبيت التطبيقات", Name: "تثبيت تطبيقات من ملفات عندك",
-		What:   "اختر ملف APK واحدًا أو أكثر، مثل GAuto أو DiPlay أو MConfig+ أو تيليجرام. يفحص كل ملف قبل تثبيته.",
+		What:   "اختر ملف APK واحدًا أو أكثر، إذا كان التطبيق غير موجود في القائمة. يفحص كل ملف قبل تثبيته.",
 		Status: "proven", Proof: "هذه الطريقة الأساسية في القروب منذ 2023، ويستخدمها أغلب الأعضاء.",
 		Risk: "low", Risks: "الخطر من الملف نفسه. نزّل من صفحة المطور إذا وُجدت. تطبيقات القروب المعدلة لا يستطيع البرنامج أن يحكم على سلامتها.",
 		Undo:  "يحذف التطبيق، أو يرجع نسختك السابقة إذا كان مثبتًا من قبل.",
@@ -219,7 +211,11 @@ var features = []Feature{
 	},
 }
 
-func init() { features = append(features, restoreFeatures...) }
+func init() { // الترتيب مهم: القائمة أولًا ثم التطبيقات
+	loadCatalog()
+	features = append(features, restoreFeatures...)
+	initApps()
+}
 
 // خطوات ترجع الشاشة لوضع المصنع حتى لو لم يكن البرنامج هو من غيّرها.
 var restoreFeatures = []Feature{

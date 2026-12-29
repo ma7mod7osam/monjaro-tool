@@ -12,7 +12,7 @@ type Entry struct {
 	Section string `json:"section"`
 	Name    string `json:"name"`
 	Status  string `json:"status"`
-	How     string `json:"how"` // auto, file, hand, no
+	How     string `json:"how"` // auto, store, file, hand, no
 	What    string `json:"what"`
 	Method  string `json:"method"`
 	Proof   string `json:"proof"`
@@ -21,6 +21,10 @@ type Entry struct {
 	Years   string `json:"years"` // old = 2023 إلى 2025، new = 2026
 	Phone   string `json:"phone"` // android, iphone, أو فارغ للجميع
 	Needs   string `json:"needs"` // dongle, carbit, box
+	Tally   string `json:"tally"` // كم نجحت معه وكم لا
+	Play    []Play `json:"play"`  // تطبيقات أصلية تُفتح في متجر الشاشة
+	Why     string `json:"why"`   // لماذا لا ينزّله البرنامج
+	App     string `json:"needsApp"`
 }
 
 type Left struct {
@@ -28,24 +32,21 @@ type Left struct {
 	Why  string `json:"why"`
 }
 
-type Latest struct {
+type Play struct {
 	Name string `json:"name"`
-	Ver  string `json:"ver"`
-	Ref  string `json:"ref"`
+	Pkg  string `json:"pkg"`
 }
 
-var latest []Latest
 var manual []Entry
 var excluded []Left
 
-func init() {
+func loadCatalog() {
 	var c struct {
 		Manual   []Entry
 		Excluded []Left
-		Latest   []Latest
 	}
 	if err := json.Unmarshal(catalogJSON, &c); err != nil {
 		panic(err)
 	}
-	manual, excluded, latest = c.Manual, c.Excluded, c.Latest
+	manual, excluded = c.Manual, c.Excluded
 }

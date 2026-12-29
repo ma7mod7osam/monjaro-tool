@@ -21,3 +21,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+The Windows program is built with Go and contains parts of the Go standard library, Copyright 2009 The Go Authors, under the BSD 3-Clause licence: https://go.dev/LICENSE
+
+No Android app and no Google platform-tools file is stored in this repository or in the program. The program downloads each one to the user's own PC from its source when the user asks, under its own licence. Names of apps and companies belong to their owners and are used only to say what the tool works with.

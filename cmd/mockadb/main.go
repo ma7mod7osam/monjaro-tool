@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"monjaro/sim"
@@ -17,8 +18,9 @@ func main() {
 		json.Unmarshal(b, c)
 	}
 	c.APKPkg = func(f string) string {
-		if strings.Contains(f, "open-headunit") {
-			return "com.andrerinas.headunitrevived"
+		b := filepath.Base(strings.ReplaceAll(f, "\\", "/"))
+		if i := strings.LastIndex(b, "-"); i > 0 && strings.Contains(b[:i], ".") {
+			return b[:i]
 		}
 		return ""
 	}

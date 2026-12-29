@@ -23,9 +23,11 @@ type Car struct {
 	FailOn   string                   // جزء من أمر يفشل عمدًا
 	APKPkg   func(path string) string `json:"-"`
 	Log      []string
-	Ver      map[string]int    // رقم الإصدار
-	Alien    map[string]bool   // مثبت بتوقيع مختلف
-	Files    map[string]string // ملف حقيقي يُسحب بدل النص التجريبي
+	Ver      map[string]int                  // رقم الإصدار
+	Alien    map[string]bool                 // مثبت بتوقيع مختلف
+	Files    map[string]string               // ملف حقيقي يُسحب بدل النص التجريبي
+	Names    map[string]string               // اسم الإصدار
+	APKVer   func(path string) (int, string) `json:"-"`
 }
 
 func New() *Car {
@@ -45,7 +47,7 @@ func New() *Car {
 			"com.maxmpz.equalizer":         "/data/app/com.maxmpz.equalizer-1/base.apk",
 			"com.google.android.apps.maps": "/data/app/com.google.android.apps.maps-1/base.apk",
 		},
-		Ver: map[string]int{}, Alien: map[string]bool{}, Files: map[string]string{},
+		Ver: map[string]int{}, Alien: map[string]bool{}, Files: map[string]string{}, Names: map[string]string{},
 		Ops: map[string]string{}, Grants: map[string]bool{}, White: map[string]bool{},
 	}
 }
@@ -126,6 +128,11 @@ func (c *Car) Run(args ...string) (string, error) {
 			return "Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: signatures do not match]", ErrExit
 		}
 		c.Pkgs[p] = "/data/app/" + p + "-1/base.apk"
+		if c.APKVer != nil {
+			if v, n := c.APKVer(f); v > 0 {
+				c.Ver[p], c.Names[p], c.Files[p] = v, n, f
+			}
+		}
 		return "Performing Streamed Install\nSuccess", nil
 	case "uninstall":
 		if _, ok := c.Pkgs[args[1]]; !ok {
@@ -198,7 +205,12 @@ func (c *Car) shell(cmd string) (string, error) {
 		s := ""
 		if _, ok := c.Pkgs[f[2]]; ok {
 			v := strconv.Itoa(max(c.Ver[f[2]], 1))
-			s = "    versionCode=" + v + " minSdk=21 targetSdk=28\n    versionName=" + v + ".0\n"
+			s = "    versionCode=" + v + " minSdk=21 targetSdk=28\n    versionName="
+			if n := c.Names[f[2]]; n != "" {
+				s += n + "\n"
+			} else {
+				s += v + ".0\n"
+			}
 		}
 		for k, v := range c.Grants {
 			if p := strings.Fields(k); p[0] == f[2] && v {
